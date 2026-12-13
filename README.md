@@ -10,7 +10,8 @@ It converts the CIM description of the IEEE 39-bus test system published with
 models, runs them with OpenKeito, and makes the OpenKeito side of Figs. 14–18 and Tables 8–10 of the paper,
 with every number quoted in the text (`figures/numbers.json`).
 
-OpenKeito: https://github.com/yutanakamurajp/OpenKeito, DOI [10.5281/zenodo.24523022](https://doi.org/10.5281/zenodo.24523022).
+OpenKeito: https://github.com/yutanakamurajp/OpenKeito, DOI [10.5281/zenodo.24523022](https://doi.org/10.5281/zenodo.24523022)
+(all releases); v0.30.0, the release of the paper: [10.5281/zenodo.25111016](https://doi.org/10.5281/zenodo.25111016).
 
 ## Contents
 
@@ -22,17 +23,17 @@ OpenKeito: https://github.com/yutanakamurajp/OpenKeito, DOI [10.5281/zenodo.2452
 | `models/scan/` | Models for `openkeito scan` at 60 Hz and the impedances expected from the CIM (`expected_ohm.json`) |
 | `run_cases.py` | Runs the eight cases and the scans with OpenKeito into `runs/` (Python standard library only) |
 | `make_figures.py` | Figures, tables and numbers of the paper from `runs/` into `figures/` |
-| `figures/` | The output of `make_figures.py` for OpenKeito v0.11.0, as used in the paper |
+| `figures/` | The output of `make_figures.py` for OpenKeito v0.30.0, the release of the paper |
 | `requirements.txt` | Python packages and the versions used |
 | `CITATION.cff`, `LICENSE-MIT`, `LICENSE-APACHE` | Citation and licenses |
 
 ## Reproduce
 
-1. **OpenKeito v0.11.0 or later.** The command `openkeito` is built from source with a
+1. **OpenKeito v0.30.0** (the release of the paper; v0.11.0 or later runs the models). The command `openkeito` is built from source with a
    [Rust toolchain](https://rustup.rs) (1.85 or later):
 
    ```sh
-   git clone --branch v0.11.0 https://github.com/yutanakamurajp/OpenKeito.git
+   git clone --branch v0.30.0 https://github.com/yutanakamurajp/OpenKeito.git
    cd OpenKeito
    cargo build --release -p openkeito-cli      # the command: target/release/openkeito
    python -m pip install .                     # the Python package (optional, not needed here)
@@ -68,8 +69,11 @@ OpenKeito: https://github.com/yutanakamurajp/OpenKeito, DOI [10.5281/zenodo.2452
    expected.
 
 5. **Compare.** `figures/manifest.csv` lists the sha256 of the CIM inputs and of every output. With OpenKeito
-   v0.11.0 the figures (PDF), the CSV files, the tables and `numbers.json` are the same files as in this
-   repository (checked with v0.11.0 on Windows; the PDFs also depend on the matplotlib version).
+   v0.30.0 the figures (PDF), the CSV files, the tables and `numbers.json` are the same files as in this
+   repository (checked with v0.30.0 on Windows 11; the PDFs also depend on the matplotlib version, and on other
+   systems the last digits of the CSV files can differ). Earlier releases give the same phasor solutions but
+   slightly different waveforms: v0.11.0 and v0.21.1 gave the same files as each other, and v0.30.0 differs from
+   them by up to 5.2e-4 relative in the numbers of the paper (the dc part of the fault current in its first cycle).
 
 The computing time is not part of `figures/`. `python run_cases.py --timing` runs `nofault`, `slg16` and
 `slg16_20s` three times each on one logical core with `--threads 1` and writes `runs/timing.json`; then
