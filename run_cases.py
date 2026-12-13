@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # Copyright (c) 2026 The OpenKeito contributors
-"""Run the eight IEEE 39-bus cases and the sequence-impedance scans with OpenKeito.
+"""Run the ten IEEE 39-bus cases and the sequence-impedance scans with OpenKeito.
 
     python run_cases.py [--openkeito PATH] [--timing] [CASE ...]
 
@@ -27,7 +27,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 CASES = ['nofault', 'nofault_qreg0', 'slg16', 'tpf02', 'slg16_20s', 'nofault_conditional_pi',
-         'slg16_20s_mag_transformer', 'slg16_20s_mag_shunt']
+         'slg16_20s_mag_transformer', 'slg16_20s_mag_shunt', 'slg16_20s_cim_h', 'tpf02_cim_h']
 TIMING_CASES = ['nofault', 'slg16', 'slg16_20s']
 
 
@@ -118,7 +118,7 @@ def run_timing(exe, runs, repeat=3):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument('cases', nargs='*', help=f"cases to run (default: all eight and the scans): {', '.join(CASES)}")
+    ap.add_argument('cases', nargs='*', help=f"cases to run (default: all ten and the scans): {', '.join(CASES)}")
     ap.add_argument('--openkeito', default=os.environ.get('OPENKEITO', 'openkeito'), help='the openkeito command')
     ap.add_argument('--runs', default=str(HERE / 'runs'), help='output folder (default: runs)')
     ap.add_argument('--timing', action='store_true', help='measure the computing time instead')

@@ -326,10 +326,10 @@ def f17(out):
     axs[0].plot(w.t_s, w.IF_kA, **ser(0), lw=0.9, label='OpenKeito')
     axs[0].set_xlabel('Time (s)'); axs[0].set_ylabel('Fault current (kA)'); axs[0].set_xlim(t0 - 0.02, t1 + 0.05)
     k = np.arange(1, n + 1)
-    axs[1].plot(k, [c[0] for c in cy], **ser(0, marker=True), lw=0.8, label='AC, OpenKeito')
-    axs[1].plot(k, [c[1] for c in cy], **dict(ser(0, marker=True), linestyle='--'), lw=0.8, label='DC, OpenKeito')
+    axs[1].plot(k, [c[0] for c in cy], **ser(0, marker=True), lw=0.8, label='ac, OpenKeito')
+    axs[1].plot(k, [c[1] for c in cy], **dict(ser(0, marker=True), linestyle='--'), lw=0.8, label='dc, OpenKeito')
     axs[1].axhline(0, color='0.6', lw=0.4)
-    axs[1].set_xlabel('Cycle after inception'); axs[1].set_ylabel('AC / DC (kA)'); axs[1].set_xticks(k)
+    axs[1].set_xlabel('Cycle after inception'); axs[1].set_ylabel('ac / dc (kA)'); axs[1].set_xticks(k)
     axs[1].legend(loc='center right', fontsize=6)
     save(fig, out / 'f17_fault_current.pdf')
     wf = thin(w, 0.1)
@@ -354,10 +354,31 @@ def f18(out):
 # ---------------------------------------------------------------- tables
 
 def tex(path, head, rows, align, note=None):
-    lines = ['% Made by make_figures.py'] + ([f'% {note}'] if note else []) + [f'\\begin{{tabular}}{{{align}}}', '\\toprule', ' & '.join(head) + r' \\', '\\midrule']
+    """A booktabs tabular body; with ``note``, a ``threeparttable`` whose note below the table takes the width of the
+    tabular (the paper loads the package threeparttable)."""
+    lines = ['% Made by make_figures.py'] + (['\\begin{threeparttable}'] if note else [])
+    lines += [f'\\begin{{tabular}}{{{align}}}', '\\toprule', ' & '.join(head) + r' \\', '\\midrule']
     lines += [' & '.join(str(c) for c in r) + r' \\' for r in rows]
-    lines += ['\\bottomrule', '\\end{tabular}', '']
+    lines += ['\\bottomrule', '\\end{tabular}']
+    if note:
+        lines += ['\\begin{tablenotes}\\footnotesize', f'\\item[] {note}', '\\end{tablenotes}', '\\end{threeparttable}']
+    lines += ['']
     path.write_text('\n'.join(lines), encoding='utf-8', newline='\n')
+
+
+def sci(x, digits=1):
+    """A number for a LaTeX table: $a\\times10^{b}$ (math minus, no e-notation)."""
+    if x == 0:
+        return '$0$'
+    m, e = f'{x:.{digits}e}'.split('e')
+    e = int(e)
+    return f'${m}\\times10^{{{e}}}$' if e != 0 else f'${m}$'
+
+
+def cplx(z, rd=4, xd=5):
+    """r + jx for a LaTeX table, with a minus sign where x < 0."""
+    sign = '-' if z.imag < 0 else '+'
+    return f'${float(f"{z.real:.{rd}g}"):g} {sign} j{float(f"{abs(z.imag):.{xd}g}"):g}$'
 
 
 def t08(out):
@@ -371,7 +392,7 @@ def t08(out):
             ('TransformerCoreAdmittance', r'\texttt{three\_phase\_load} (excluded from the phasor solution)',
              cnt['three_phase_load (magnetizing)']),
             ('EnergyConsumer', r'\texttt{three\_phase\_load}', cnt['three_phase_load']),
-            ('SynchronousMachine (bus 32--39)', r'\texttt{synchronous\_machine} + exciter and governor blocks',
+            ('SynchronousMachine (bus 32--39)', r'\texttt{synchronous\_machine} ($H=3.0$\,s) + exciter and governor blocks',
              cnt['synchronous_machine']),
             ('SynchronousMachine (bus 31, swing)', r'\texttt{three\_phase\_source} behind $R_a + jX_d^\prime$', 1),
             ('PowerElectronicsConnection (PV)', r'\texttt{three\_phase\_controlled\_current\_source} + REGC\_A/REEC\_A/REPC\_A', 1),
@@ -410,13 +431,22 @@ def t09(out):
         if not (r.test in names or r.test in ('gen_32_1', 'gen_39_1', 'swing_31_1')):
             continue
         lab = names.get(r.test, {'gen_32_1': 'Machine G32', 'gen_39_1': 'Machine G39', 'swing_31_1': 'Swing source (bus 31)'}.get(r.test))
-        rows.append((lab, {'Z1': 'pos.', 'Z2': 'neg.', 'Z0': 'zero'}[r.seq], f'{r.r_ohm:.4g} + j{r.x_ohm:.5g}',
-                     f'{r.r_cim_ohm:.4g} + j{r.x_cim_ohm:.5g}', f'{r.z_rel_diff:.1e}'))
-    rows.append((f'All {len(s)} items (2 lines, 2 transformers, 9 machines, swing source)', '', '', '',
-                 f'max {s.z_rel_diff.max():.1e}'))
+        rows.append((lab, {'Z1': 'pos.', 'Z2': 'neg.', 'Z0': 'zero'}[r.seq], cplx(complex(r.r_ohm, r.x_ohm)),
+                     cplx(complex(r.r_cim_ohm, r.x_cim_ohm)), sci(r.z_rel_diff)))
+    machines = len({t for t in s.test if t.startswith('gen_')})
+    rows.append((f'All {len(s)} items (2 lines, 2 transformers, {machines} machines, swing source)', '', '', '',
+                 'max ' + sci(s.z_rel_diff.max())))
+    op = s[s.test.str.endswith('_open') & s.test.str.startswith('line_')]
+    ratio = (op.r_ohm / op.r_cim_ohm - 1) * 100
+    note = (f'Open-ended lines: the resistance of the scan is {ratio.min():.1f}--{ratio.max():.1f}\\,\\% above the '
+            'distributed value $Z_c\\coth\\gamma\\ell$, because the traveling-wave line lumps its resistance '
+            '($R/4$, $R/2$, $R/4$), whose open-end input resistance tends to $3R/8$ instead of $R/3$ for a short line; '
+            'negligible against $|Z|$.')
     tex(out / 't09_sequence_impedance.tex', ['Element', 'Seq.', r'Scan ($\Omega$)', r'CIM ($\Omega$)', r'$|\Delta Z|/|Z|$'],
-        rows, 'llrrr')
-    return {'items': int(len(s)), 'max_rel_diff_z': float(s.z_rel_diff.max()), 'max_rel_diff_x': float(s.x_rel_diff.max())}
+        rows, 'llrrr', note=note)
+    return {'items': int(len(s)), 'machines': machines, 'max_rel_diff_z': float(s.z_rel_diff.max()),
+            'max_rel_diff_x': float(s.x_rel_diff.max()),
+            'open_line_r_excess_pct': [float(ratio.min()), float(ratio.max())]}
 
 
 def sens_values():
@@ -430,6 +460,11 @@ def sens_values():
         t, q = peak(d, 'IBR_Q_Mvar', (0.3, 11.9), 'max')
         out[f'mag_{k}'] = {'q_prefault_mvar': mean(d, 'IBR_Q_Mvar', (11.5, 12.0)), 'q_peak_mvar': q, 'q_peak_time_s': t,
                            'q_20s_mvar': float(d.IBR_Q_Mvar.iloc[-20:].mean())}
+    for k, (c20, c3) in (('emtiop', ('slg16_20s', 'tpf02')), ('cim', ('slg16_20s_cim_h', 'tpf02_cim_h'))):
+        d, d3 = rd(c20), rd(c3)
+        out[f'h_{k}'] = {'g35_speed_max': peak(d, 'G35_F_pu', (12.0, 13.0), 'max'),
+                         'g35_speed_min': peak(d, 'G35_F_pu', (12.0, 13.0), 'min'),
+                         'slip_max_pct_tpf02': float(100 * max((d3[f'G{i}_F_pu'] - 1).abs().max() for i in range(32, 40)))}
     return out
 
 
@@ -444,9 +479,16 @@ def t10(out, sv):
             ('', 'shunt in the phasor solution', f"{m['mag_shunt_in_phasor']['q_peak_mvar']:.1f} at {m['mag_shunt_in_phasor']['q_peak_time_s']:.2f} s",
              f"{m['mag_shunt_in_phasor']['q_prefault_mvar']:.2f}"),
             ('', 'inside the transformer', f"{m['mag_transformer']['q_peak_mvar']:.1f} at {m['mag_transformer']['q_peak_time_s']:.2f} s",
-             f"{m['mag_transformer']['q_prefault_mvar']:.2f}")]
+             f"{m['mag_transformer']['q_prefault_mvar']:.2f}"),
+            ('\\midrule', '', '\\emph{G35 speed after the bus-16 fault (pu)}$^\\dagger$', '\\emph{largest slip (\\%)}$^\\ddagger$')]
+    for k, lab, var in (('emtiop', 'Machine inertia $H$', '3.0 s for all (emtiop)'), ('cim', '', 'CIM values (3.88--5.0 s)')):
+        h = m[f'h_{k}']
+        rows.append((lab, var, f"{h['g35_speed_min'][1]:.5f}--{h['g35_speed_max'][1]:.5f}", f"{h['slip_max_pct_tpf02']:.2f}"))
+    note = ('$^*$ PI rows: mean over 4.5--5\\,s of the no-fault case; magnetizing rows: mean over 11.5--12.0\\,s of the '
+            '20\\,s case. $^\\dagger$ Smallest and largest speed over 12--13\\,s of the 20\\,s case. '
+            '$^\\ddagger$ Largest $|\\omega-1|$ over G32--G39 in the bus-2 three-phase fault case.')
     tex(out / 't10_sensitivity.tex', ['Choice', 'Variant', 'PV Q peak after start-up (Mvar)', 'PV Q (Mvar)$^*$'], rows, 'llrr',
-        note='* PI rows: mean over 4.5-5 s of the no-fault case; magnetizing rows: mean over 11.5-12.0 s of the 20 s case')
+        note=note)
 
 
 # ---------------------------------------------------------------- main
@@ -484,8 +526,14 @@ def build(out):
     nf = rd('nofault')
     t, q = peak(nf, 'IBR_Q_Mvar', (0.3, 5.0), 'max')
     we = nf[(nf.t_s >= 5.0) & (nf.t_s <= 6.0)].IBR_F_pu
+    w45 = nf[(nf.t_s >= 4.5) & (nf.t_s <= 5.0)].IBR_F_pu
+    early = nf[nf.t_s < 0.2]
+    off = nf[(nf.IBR_F_pu - 1).abs() > 1e-3]
     nums['f16'] = {'p_4p5_5_mw': mean(nf, 'IBR_P_MW', (4.5, 5.0)), 'q_4p5_5_mvar': mean(nf, 'IBR_Q_Mvar', (4.5, 5.0)),
-                   'q_peak_mvar': q, 'q_peak_time_s': t, 'pll_freq_ptp_5_6_pu': float(we.max() - we.min())}
+                   'q_peak_mvar': q, 'q_peak_time_s': t, 'pll_freq_ptp_5_6_pu': float(we.max() - we.min()),
+                   'pll_freq_ptp_4p5_5_pu': float(w45.max() - w45.min()),
+                   'pll_freq_min_max_before_0p2s_pu': [float(early.IBR_F_pu.min()), float(early.IBR_F_pu.max())],
+                   'pll_last_time_off_by_1e-3_s': float(off.t_s.max()) if len(off) else 0.0}
     na = rd('nofault_qreg0')
     nums['f16']['qreg0_zero'] = {'p_4p5_5_mw': mean(na, 'IBR_P_MW', (4.5, 5.0)), 'q_4p5_5_mvar': mean(na, 'IBR_Q_Mvar', (4.5, 5.0))}
     wave, cyc, ang = f17(out)

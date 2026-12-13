@@ -1,5 +1,5 @@
 % Made by make_figures.py
-% * PI rows: mean over 4.5-5 s of the no-fault case; magnetizing rows: mean over 11.5-12.0 s of the 20 s case
+\begin{threeparttable}
 \begin{tabular}{llrr}
 \toprule
 Choice & Variant & PV Q peak after start-up (Mvar) & PV Q (Mvar)$^*$ \\
@@ -8,6 +8,13 @@ PI anti-windup (REEC\_A, REPC\_A) & state (integral held) & 91.1 at 0.928 s & 61
  & conditional integration & 84.8 at 0.945 s & 61.85 \\
 \midrule Magnetizing branches & excluded, enter at $t=0^+$ & 90.4 at 1.36 s & 76.56 \\
  & shunt in the phasor solution & 86.2 at 1.57 s & 80.77 \\
- & inside the transformer & 86.9 at 1.57 s & 81.41 \\
+ & inside the transformer & 86.9 at 1.57 s & 81.40 \\
+\midrule &  & \emph{G35 speed after the bus-16 fault (pu)}$^\dagger$ & \emph{largest slip (\%)}$^\ddagger$ \\
+Machine inertia $H$ & 3.0 s for all (emtiop) & 0.99697--1.00765 & 0.90 \\
+ & CIM values (3.88--5.0 s) & 0.99752--1.00525 & 0.67 \\
 \bottomrule
 \end{tabular}
+\begin{tablenotes}\footnotesize
+\item[] $^*$ PI rows: mean over 4.5--5\,s of the no-fault case; magnetizing rows: mean over 11.5--12.0\,s of the 20\,s case. $^\dagger$ Smallest and largest speed over 12--13\,s of the 20\,s case. $^\ddagger$ Largest $|\omega-1|$ over G32--G39 in the bus-2 three-phase fault case.
+\end{tablenotes}
+\end{threeparttable}
