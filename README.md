@@ -78,8 +78,9 @@ OpenKeito: https://github.com/yutanakamurajp/OpenKeito, DOI [10.5281/zenodo.2452
 The computing time is not part of `figures/`. `python run_cases.py --timing` runs `nofault`, `slg16` and
 `slg16_20s` three times each on one logical core with `--threads 1` and writes `runs/timing.json`; then
 `make_figures.py` adds `openkeito_checks.compute_time` to `numbers.json`. For the paper (Intel Core Ultra 9
-285K, Windows, one logical core, minimum of three runs) these were 8.3 s for `nofault` (6 s), 5.5 s for
-`slg16` (3.5 s) and 33.4 s for `slg16_20s` (20 s), with a time step of 10 µs.
+285K, Windows 11, one logical core, minimum of three runs, OpenKeito v0.30.0) these were 9.5 s for `nofault`
+(6 s), 6.1 s for `slg16` (3.5 s) and 36.8 s for `slg16_20s` (20 s), with a time step of 10 µs (v0.11.0: 8.3,
+5.5 and 33.4 s).
 
 ## Cases
 
