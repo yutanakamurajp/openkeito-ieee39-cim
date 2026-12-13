@@ -23,7 +23,8 @@ How the network is represented follows the public sources named next to each par
   emtiop example network export.
 * Synchronous machines: IEEE Std 1110 model 2.2 (``synchronous_machine``) with the CIM open-circuit time
   constants.  As in emtiop's machine export (``AppendMachineDynamics``): H = 3.0 s for all
-  machines, and Xq'' raised to max(Xl, Xd'') where the CIM value is below Xl or Xd''.  The swing machine
+  machines (the CIM gives 3.88-5.0 s; the cases ``*_cim_h`` use those instead), and Xq'' raised
+  to max(Xl, Xd'') where the CIM value is below Xl or Xd''.  The swing machine
   (bus 31) is a Thevenin source behind Ra + jXd' (emtiop's swing-bus export, ``TheveninVoltage``).
 * Excitation and governor of the other machines: the structure of the emtiop example ``syncmach.pch``
   (an ST1A-type static exciter with lead-lag 1+s/1+10s, gain KA from the CIM ``IEEET1``, transient gain
@@ -241,7 +242,11 @@ def xq2(g):
     return xq2_
 
 
-def machine(g, net):
+def machine(g, net, inertia='emtiop'):
+    """Model 2.2 of one machine.  ``inertia``: ``'emtiop'`` (H = 3.0 s for all machines, as emtiop's machine
+    export) or ``'cim'`` (H of the CIM, ``RotatingMachineDynamics.inertia``; the sensitivity cases ``*_cim_h``)."""
+    if inertia not in ('emtiop', 'cim'):
+        raise ValueError(f'inertia: {inertia}')
     v, a = net['ic'][g['bus']]
     kv_bus = net['buses'][g['bus']]['kv']
     rated_kv = g['ratedU'] / 1e3
@@ -252,7 +257,7 @@ def machine(g, net):
             'xl_pu': g['statorLeakageReactance'], 'ra_pu': g['statorResistance'],
             'td0_transient_s': g['tpdo'], 'td0_subtransient_s': g['tppdo'],
             'tq0_transient_s': g['tpqo'], 'tq0_subtransient_s': g['tppqo'],
-            'inertia_h_s': MACHINE_H, 'damping_pu': 0.0,
+            'inertia_h_s': MACHINE_H if inertia == 'emtiop' else float(g['inertia']), 'damping_pu': 0.0,
             'operating_point': {'active_power_mw': g['p_mw'], 'reactive_power_mvar': g['q_mvar'],
                                 'voltage_pu': v * kv_bus / rated_kv, 'angle_deg': a + net['shift'][g['bus']]}}
 
@@ -577,6 +582,12 @@ CASES = {
                  'fault': {'bus': '16', 'phases': 'c', 'r_ohm': 0.001, 't_on': 12.0, 't_off': 12.2}},
     'slg16_20s_mag_shunt': {'end_time_s': 20.0, 'output_interval_steps': 50, 'qreg0': 'zero', 'magnetizing': 'shunt',
                   'fault': {'bus': '16', 'phases': 'c', 'r_ohm': 0.001, 't_on': 12.0, 't_off': 12.2}},
+    # sensitivity: the inertia constants of the CIM (3.88-5.0 s) instead of H = 3.0 s for all machines
+    'slg16_20s_cim_h': {'end_time_s': 20.0, 'output_interval_steps': 50, 'qreg0': 'zero', 'magnetizing': 'shunt_exclude',
+                        'fault': {'bus': '16', 'phases': 'c', 'r_ohm': 0.001, 't_on': 12.0, 't_off': 12.2},
+                        'inertia': 'cim'},
+    'tpf02_cim_h': {'end_time_s': 4.0, 'output_interval_steps': 50, 'qreg0': 'bus_voltage', 'magnetizing': None,
+                    'fault': {'bus': '2', 'phases': 'abc', 'r_ohm': 0.001, 't_on': 3.0, 't_off': 3.1}, 'inertia': 'cim'},
 }
 
 
@@ -617,7 +628,7 @@ def build_model(net, case, name, dt=1e-5, method='2s-dirk'):
             controls += b.items
             outputs.append({'type': 'signal', 'signal': 'SWP_W'})
             continue
-        m = machine(g, net)
+        m = machine(g, net, case.get('inertia', 'emtiop'))
         items, efd, tm = machine_controls(g, dt)
         m['field_voltage_signal'], m['mechanical_torque_signal'] = efd, tm
         comps.append(m)

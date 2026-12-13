@@ -7,7 +7,7 @@ This repository reproduces the IEEE 39-bus results of the paper
 
 It converts the CIM description of the IEEE 39-bus test system published with
 [emthub / emtiop](https://github.com/temcdrm/emthub) into [OpenKeito](https://github.com/yutanakamurajp/OpenKeito)
-models, runs them with OpenKeito, and makes the OpenKeito side of Figs. 14–18 and Tables 8–10 of the paper,
+models, runs them with OpenKeito, and makes the OpenKeito side of Figs. 14–18 and Tables 9–11 of the paper,
 with every number quoted in the text (`figures/numbers.json`).
 
 OpenKeito: https://github.com/yutanakamurajp/OpenKeito, DOI [10.5281/zenodo.24523022](https://doi.org/10.5281/zenodo.24523022)
@@ -19,9 +19,9 @@ OpenKeito: https://github.com/yutanakamurajp/OpenKeito, DOI [10.5281/zenodo.2452
 |---|---|
 | `cim_to_openkeito.py` | The converter: reads `IEEE39.xml` and `IEEE39_ic.xml` with emtiop and writes one OpenKeito model per case and the models of the sequence-impedance scans |
 | `cim/` | The input CIM files from emthub (unchanged, Apache-2.0, see `cim/NOTICE`) |
-| `models/*.json` | The eight generated models (model format `"0.7"`) |
+| `models/*.json` | The ten generated models (model format `"0.7"`) |
 | `models/scan/` | Models for `openkeito scan` at 60 Hz and the impedances expected from the CIM (`expected_ohm.json`) |
-| `run_cases.py` | Runs the eight cases and the scans with OpenKeito into `runs/` (Python standard library only) |
+| `run_cases.py` | Runs the ten cases and the scans with OpenKeito into `runs/` (Python standard library only) |
 | `make_figures.py` | Figures, tables and numbers of the paper from `runs/` into `figures/` |
 | `figures/` | The output of `make_figures.py` for OpenKeito v0.30.0, the release of the paper |
 | `requirements.txt` | Python packages and the versions used |
@@ -92,6 +92,7 @@ The computing time is not part of `figures/`. `python run_cases.py --timing` run
 | `slg16_20s` | 20 s with the fault of the emtiop example `IEEE39.prm` (bus 16 phase C, 12.0–12.2 s), voltage PI from 0, transformer magnetizing branches |
 | `nofault_conditional_pi` | Sensitivity: PI blocks with OpenKeito's default conditional integration instead of `"anti_windup": "state"` |
 | `slg16_20s_mag_transformer`, `slg16_20s_mag_shunt` | Sensitivity: magnetizing inside `three_phase_transformer`, or as shunts included in the phasor solution |
+| `slg16_20s_cim_h`, `tpf02_cim_h` | Sensitivity: the inertia constants of the CIM (3.88–5.0 s) instead of H = 3.0 s for all machines |
 
 All cases: 10 µs, `2s-dirk`, steady-state initialization from the CIM initial conditions.
 
@@ -102,17 +103,18 @@ All cases: 10 µs, `2s-dirk`, steady-state initialization from the CIM initial c
 | `f14_oneline.pdf` | Fig. 14, one-line diagram drawn from the CIM diagram coordinates (overlapping buses moved as listed in `make_figures.py`) |
 | `f15_steady_state.{pdf,csv}` | Fig. 15, phasor solution against the CIM initial conditions |
 | `f16_pv_startup.{pdf,csv}` | Fig. 16, PV plant start-up (`nofault`) |
-| `f17_fault_current.{pdf,csv}`, `f17_fault_current_cycles.csv` | Fig. 17, fault current of `slg16` and its AC and DC parts per cycle |
+| `f17_fault_current.{pdf,csv}`, `f17_fault_current_cycles.csv` | Fig. 17, fault current of `slg16` and its ac and dc parts per cycle |
 | `f18_response_20s.{pdf,csv}` | Fig. 18, PV reactive power and G35 speed over 20 s (`slg16_20s`) |
-| `t08_mapping.tex` | Table 8, CIM classes and OpenKeito components |
-| `t09_sequence_impedance.tex` | Table 9, sequence impedances of `openkeito scan` against the CIM |
-| `t10_sensitivity.tex` | Table 10, sensitivity to the PI windup form and the magnetizing branches |
+| `t08_mapping.tex` | Table 9, CIM classes and OpenKeito components |
+| `t09_sequence_impedance.tex` | Table 10, sequence impedances of `openkeito scan` against the CIM (with a note on the resistance of the open-ended lines) |
+| `t10_sensitivity.tex` | Table 11, sensitivity to the PI windup form, the magnetizing branches and the inertia constants |
 | `numbers.json` | The numbers of the text (with `openkeito_checks.definitions` for the derived indices) |
 | `manifest.csv` | OpenKeito version and sha256 of the inputs and outputs |
 
-Some figures and a table of the paper also show results of MATLAB/Simscape Electrical for comparison. Those
-lines and numbers are not reproduced here: this repository holds neither the Simscape model nor its results,
-only the OpenKeito side.
+Figs. 15–18 and Table 12 of the paper also show results of XTAP V27 and MATLAB/Simscape Electrical for
+comparison. Those lines and numbers are not reproduced here: this repository holds neither the XTAP and Simscape
+models nor their results, only the OpenKeito side. The tables are booktabs bodies; Tables 10 and 11 use the
+LaTeX package `threeparttable` for their notes.
 
 ## How the CIM is represented
 
@@ -122,9 +124,9 @@ The module docstring of `cim_to_openkeito.py` lists every choice with its public
 * transformers: `three_phase_transformer`, the end-1 tap on the end-1 rated voltage (impedance seen from end 1 is
   (r + jx)·tap², the power-flow convention);
 * loads: constant impedance at nominal voltage;
-* synchronous machines: IEEE Std 1110 model 2.2 with the CIM open-circuit time constants; H = 3 s and the Xq''
-  rule of emtiop's machine export (`AppendMachineDynamics`); the swing machine is a Thevenin source behind
-  Ra + jXd';
+* synchronous machines: IEEE Std 1110 model 2.2 with the CIM open-circuit time constants; H = 3 s (the CIM gives
+  3.88–5.0 s; the cases `*_cim_h` use those) and the Xq'' rule of emtiop's machine export
+  (`AppendMachineDynamics`); the swing machine is a Thevenin source behind Ra + jXd';
 * exciter and governor: the structure of the emtiop example `syncmach.pch` (ST1A-type exciter, KA from the CIM
   IEEET1; governor 1/R and Pmax from the CIM TGOV1);
 * PV plant: WECC generic REGC_A, REEC_A and REPC_A (WECC Renewable Energy Modeling Task Force, 2014) with the
@@ -135,7 +137,9 @@ The module docstring of `cim_to_openkeito.py` lists every choice with its public
   (`"initialization": "exclude"`) so that the machines start from the CIM power flow.
 
 Two treatments are not fixed by the data: the windup form of the limited PI controllers and how the
-magnetizing branches enter the initial state. The sensitivity cases show their effect (Table 10).
+magnetizing branches enter the initial state. A third is given by the data but replaced, as emtiop's export
+does: the inertia constants (and the structure of the exciters and governors). The sensitivity cases show
+their effect (Table 11).
 
 ## Inputs
 
